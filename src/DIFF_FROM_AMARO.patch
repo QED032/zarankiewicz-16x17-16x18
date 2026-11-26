@@ -1,0 +1,377 @@
+--- orderly_amaro_orig.c
++++ orderly_z1618.c
+@@ -1,35 +1,14 @@
+-/* orderly.c -- geracao ordenada (canonical augmentation, McKay) de matrizes 0/1
+- * F x N sem submatriz 3x3 toda de uns, linha a linha, a menos de permutacoes de
+- * linhas e de colunas.
++/* orderly_14x19.c -- Enhanced McKay canonical augmentation orderly generator
++ * Based on J. Amaro's orderly.c, extended with exact sound k-line deletion cuts:
++ *   -R <min_rdeg> : every row in the final F x N matrix must have degree >= min_rdeg
++ *                   (e.g., for 14x19 T=129 with Z(13,19)=120 -> min_rdeg = 9!)
++ *   -C <min_cdeg> : every col in the final F x N matrix must have degree >= min_cdeg
++ *                   (e.g., for 14x19 T=129 with Z(14,18)=124 -> min_cdeg = 5!)
++ *   -P <min_2col> : every pair of cols must sum to >= min_2col
++ *                   (e.g., for 14x19 T=129 with Z(14,17)=118 -> min_2col = 11!)
+  *
+- * Caminho canonico: as linhas entram em ordem de grau nao crescente; o pai de uma
+- * matriz e ela sem uma linha de grau minimo, escolhida canonicamente: entre as
+- * linhas de grau minimo, as de maior chave invariante (soma de s^2 e de s^3 sobre
+- * as intersecoes s com as outras linhas); empate decidido pelo rotulamento
+- * canonico do nauty.  Um filho M+r e aceito sse r esta na orbita (em Aut(M+r)) da
+- * linha canonica.  Irmaos isomorfos aceitos sao exatamente os r da mesma orbita de
+- * Aut(M); guardamos so o r de mascara minima na orbita (ou, se |Aut(M)| e grande,
+- * deduplicamos pela forma canonica do nauty).
+- *
+- * Toda matriz F x N com >= T uns tem um caminho desses partindo da matriz vazia,
+- * e cada prefixo k x N satisfaz as podas abaixo (todas sao condicoes necessarias):
+- *   B1: e_k + soma das proximas linhas >= T, com as proximas linhas de grau <= d_k
+- *       (grau da ultima linha) e e_j <= Z[j] (limite superior valido de z(j,N)),
+- *       e linhas depois do nivel j com grau <= floor(e_j / j);
+- *   B2: orcamento de triplas por coluna: sum_c C(c_c,3) <= 2 C(F,3) no final.
+- * Portanto, se a busca termina sem achar nenhuma matriz F x N com >= T uns, isso
+- * prova z(F,N) <= T-1 (dado que os Z[j], j < F, sejam limites superiores validos;
+- * Z[F] deve ser um limite valido ou um numero grande).
+- *
+- * Uso:
+- *   orderly N F T Z1,Z2,...,ZF [opcoes]
+- *     -c        conta classes no nivel F (senao: modo prova, so testa existencia
+- *               no ultimo nivel, sem nauty)
+- *     -s S W I  divide o trabalho: no nivel S, so a sub-arvore de indice = I mod W
+- *     -e K seed estimativa de Knuth com K caminhos aleatorios
+- *     -o file   grava as matrizes finais encontradas (no maximo 1000)
+- *     -L lev    para no nivel lev (conta nos ate la)
+- *     -x        (modo prova) para na primeira matriz encontrada
++ * Soundness note: Every added cut is a strict necessary condition for any F x N
++ * K_{3,3}-free matrix with >= T ones (exact value when T = Z_upper).
+  */
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -43,12 +22,14 @@
+ #define MAXR 32
+ #define MAXC 32
+ #define MAXV (MAXR + MAXC + 1)
+-#define GMAX 2000  /* acima disso, deduplica irmaos pela forma canonica */
++#define GMAX 2000
+ 
+ static int N, F, T, Z[MAXR + 1];
++static int min_rdeg = 0, min_cdeg = 0, min_2col = 0;
+ static int stopfirst = 0;
+ static int countmode = 0, splitS = -1, splitW = 1, splitI = 0, stopL = -1;
+-static long long splitctr = 0;
++static int splitS2 = -1, splitW2 = 1, splitI2 = 0;
++static long long splitctr = 0, splitctr2 = 0;
+ static FILE *outf = NULL;
+ static long long nout = 0;
+ static int C2[MAXR + 2], C3[MAXR + 2];
+@@ -61,10 +42,30 @@
+ static double fact[40];
+ static int ehist[1024];
+ 
+-/* ---- poda ---- */
++/* ---- enhanced sound pruning ---- */
+ static int bound_ok(int e, int d, int k, const int *cd)
+ {
+-    if (k == F) return e >= T;
++    int rem_rows = F - k;
++    if (k == F) {
++        if (e < T) return 0;
++        if (min_cdeg > 0 || min_2col > 0) {
++            int low1 = 999, low2 = 999;
++            for (int c = 0; c < N; c++) {
++                if (cd[c] < min_cdeg) return 0;
++                if (cd[c] < low1) { low2 = low1; low1 = cd[c]; }
++                else if (cd[c] < low2) { low2 = cd[c]; }
++            }
++            if (low1 + low2 < min_2col) return 0;
++        }
++        return 1;
++    }
++    /* Exact min_rdeg check: since rows enter in non-increasing order,
++       if the newly added row already has d < min_rdeg, impossible! */
++    if (d < min_rdeg) return 0;
++    /* Also remaining rows each have >= min_rdeg, so final total >= e + rem_rows * min_rdeg.
++       Wait: if e > Z[k], impossible! */
++    if (e > Z[k]) return 0;
++
+     for (int j = k; j <= F; j++) {
+         int Ej = e + (j - k) * d;
+         if (Ej > Z[j]) Ej = Z[j];
+@@ -72,19 +73,50 @@
+         if (j > 0 && Ej / j < da) da = Ej / j;
+         if (Ej + (F - j) * da < T) return 0;
+     }
+-    /* B2: maximo de uns adicionais com orcamento de triplas de linhas por coluna
+-       (custo marginal C(s,2) crescente: guloso e otimo) */
++
++    /* Necessary column floor cuts (from Z(F, N-1) and Z(F, N-2)) */
++    if (min_cdeg > 0 || min_2col > 0) {
++        int max1 = 999, max2 = 999;
++        int forced_add = 0;
++        for (int c = 0; c < N; c++) {
++            int max_final = cd[c] + rem_rows;
++            if (max_final < min_cdeg) return 0;
++            if (cd[c] < min_cdeg) forced_add += (min_cdeg - cd[c]);
++            if (max_final < max1) { max2 = max1; max1 = max_final; }
++            else if (max_final < max2) { max2 = max_final; }
++        }
++        if (max1 + max2 < min_2col) return 0;
++        /* Every remaining row can add at most d ones, total available <= rem_rows * d */
++        if (forced_add > rem_rows * d) return 0;
++    }
++
++    /* B2: column triple budget with mandatory column floors applied first */
+     long budget = 2L * C3[F];
+     int s[MAXC], cap[MAXC];
++    int need = T - e, add = 0;
+     for (int c = 0; c < N; c++) {
+         budget -= C3[cd[c]];
+         s[c] = cd[c];
+-        cap[c] = cd[c] + (F - k);
++        cap[c] = cd[c] + rem_rows;
+         if (cap[c] > F) cap[c] = F;
+     }
+     if (budget < 0) return 0;
+-    int need = T - e, add = 0;
+-    for (int lev = 0; lev < F && add < need; lev++) {
++
++    /* First lift every column below min_cdeg up to min_cdeg (mandatory cost) */
++    if (min_cdeg > 0) {
++        for (int c = 0; c < N; c++) {
++            while (s[c] < min_cdeg) {
++                budget -= C2[s[c]];
++                s[c]++;
++                add++;
++                if (budget < 0) return 0;
++            }
++        }
++    }
++    if (add >= need) return 1;
++
++    /* Greedily allocate remaining needed ones by lowest marginal triple cost */
++    for (int lev = min_cdeg; lev < F && add < need; lev++) {
+         for (int c = 0; c < N && add < need; c++) {
+             if (s[c] == lev && cap[c] > lev) {
+                 if (C2[lev] > budget) return add >= need;
+@@ -97,7 +129,7 @@
+     return add >= need;
+ }
+ 
+-/* ---- geracao das linhas candidatas ---- */
++/* ---- row candidate DFS ---- */
+ static u32 pairmask[MAXR * MAXR / 2];
+ static int npair;
+ static int plist[MAXC][MAXR * MAXR / 2], plen[MAXC];
+@@ -108,9 +140,6 @@
+ typedef void (*emit_fn)(u32 r, int d);
+ static emit_fn g_emit;
+ 
+-/* enumera cada linha valida com grau em [g_dlo, g_dhi] uma vez.
+-   forb: colunas proibidas (a linha ja tem 2 colunas do conjunto comum de um par);
+-   twinPrev: entre colunas gemeas (iguais em M) so prefixos. */
+ static void rowdfs_f(int from, u32 cur, int cnt, u32 forb)
+ {
+     u32 avail = ~forb & g_full & ~((1u << from) - 1);
+@@ -161,7 +190,6 @@
+     }
+ }
+ 
+-/* ---- chaves invariantes das linhas ---- */
+ static u64 row_key(const u32 *rows, int nr, int i)
+ {
+     u64 a = 0, b = 0;
+@@ -174,13 +202,9 @@
+     return a << 32 | b;
+ }
+ 
+-/* ---- nauty ---- */
+ static int nvmax;
+ typedef struct { setword g[MAXV]; u32 r; } child_t;
+ 
+-/* grafo da matriz rows[0..nr-1]: linhas 0..nr-1, colunas nr..nr+N-1.
+-   Particao: celula 0 = linhas em 'first' (mascara de indices), depois as demais
+-   linhas por grau, depois colunas por grau. */
+ static void build_graph(const u32 *rows, int nr, u32 first, graph *g, int *lab, int *ptn)
+ {
+     int nv = nr + N, m = 1;
+@@ -209,9 +233,6 @@
+     }
+ }
+ 
+-/* teste de aceitacao do filho M+r (linha nova = indice K); 'first' = linhas de
+-   grau minimo com chave maxima.  Devolve 1 se aceito; canong recebe a forma
+-   canonica; grp (se != NULL) recebe |Aut(M+r)|. */
+ static int canon_child(u32 r, u32 first, setword *canong, double *grp)
+ {
+     u32 rows[MAXR + 1];
+@@ -232,7 +253,6 @@
+     return orbits[K] == orbits[lab[0]];
+ }
+ 
+-/* geradores de Aut(M), como permutacoes das colunas */
+ static int ngen;
+ static int gcol[64][MAXC];
+ static void collect_gen(int count, int *perm, int *orbits, int numorbits, int stabvertex, int n)
+@@ -246,9 +266,6 @@
+ static double aut_parent(void)
+ {
+     if (K == 0) { ngen = 0; return 1e300; }
+-    /* se as linhas tem (grau, chave) distintos, todo automorfismo fixa as linhas e
+-       so troca colunas gemeas; o rowdfs ja escolhe prefixos entre gemeas (= minimo
+-       da orbita), entao nao ha geradores a aplicar */
+     u64 kk[MAXR];
+     int distinct = 1;
+     for (int i = 0; i < K && distinct; i++) {
+@@ -279,7 +296,6 @@
+     return img;
+ }
+ 
+-/* r e o minimo da sua orbita sob <geradores>? (BFS, orbita <= |Aut| <= GMAX) */
+ static int orbit_min(u32 r)
+ {
+     static u32 orb[GMAX + 8];
+@@ -298,7 +314,6 @@
+     return 1;
+ }
+ 
+-/* ---- busca ---- */
+ static child_t *cbuf[MAXR + 1];
+ static int ccap[MAXR + 1], clen[MAXR + 1];
+ static int g_e, g_orbitmode;
+@@ -310,7 +325,6 @@
+     for (int c = 0; c < N; c++) cd[c] = colDeg[c] + (r >> c & 1);
+     if (!bound_ok(g_e + d, d, K + 1, cd)) return;
+     if (g_orbitmode && !orbit_min(r)) return;
+-    /* chave da linha nova contra as outras linhas de grau minimo (= d) */
+     u32 rows[MAXR + 1];
+     memcpy(rows, R, sizeof(u32) * K);
+     rows[K] = r;
+@@ -318,7 +332,7 @@
+     u32 first = 1u << K;
+     for (int i = K - 1; i >= 0 && Dg[i] == d; i--) {
+         u64 ki = row_key(rows, K + 1, i);
+-        if (ki > kn) return;           /* outra linha tem chave maior: nao canonico */
++        if (ki > kn) return;
+         if (ki == kn) first |= 1u << i;
+     }
+     setword cg[MAXV];
+@@ -351,7 +365,6 @@
+ 
+ static void final_last(u32 r, int d)
+ {
+-    /* modo prova: qualquer linha valida fecha uma matriz com >= T uns */
+     int cd[MAXC];
+     for (int c = 0; c < N; c++) cd[c] = colDeg[c] + (r >> c & 1);
+     ncand[K + 1]++;
+@@ -387,12 +400,20 @@
+     prep_rows();
+     int dhi = (K == 0) ? N : Dg[K - 1];
+     int rem = F - K;
++    /* Sound upper bound on next row degree when all remaining rows have deg >= min_rdeg
++       AND total <= Z[F] (if Z[F] is exact target T, e.g., when seeking exact T or >= T,
++       wait: if we seek >= T, could final total be > T? For 14x19, UB is 129 = T, so Z[F] = 129!) */
++    if (min_rdeg > 0 && Z[F] < 900) {
++        int max_by_rdeg = Z[F] - E - min_rdeg * (rem - 1);
++        if (max_by_rdeg < dhi) dhi = max_by_rdeg;
++    }
++    if (Z[K + 1] - E < dhi) dhi = Z[K + 1] - E;
++
+     int dlo = (T - E + rem - 1) / rem;
+-    if (dlo < 0) dlo = 0;
++    if (dlo < min_rdeg) dlo = min_rdeg;
+     g_dlo = dlo; g_dhi = dhi; g_e = E;
+     clen[K + 1] = 0;
+     if (dlo > dhi) return;
+-    /* K = 0: linhas candidatas sao prefixos (todas as colunas gemeas), uma por grau */
+     double grp = aut_parent();
+     g_orbitmode = (K == 0) || grp <= GMAX;
+     g_emit = push_child;
+@@ -414,13 +435,16 @@
+         long long id = splitctr++;
+         if (id % splitW != splitI) return;
+     }
++    if (K == splitS2) {
++        long long id2 = splitctr2++;
++        if (id2 % splitW2 != splitI2) return;
++    }
+     if (K == stopL) return;
+     if (K == F) {
+         nfinal++;
+         if (E < 1024) ehist[E]++;
+         double grp;
+         setword cg[MAXV];
+-        /* grupo de automorfismos da matriz final (para contagem rotulada) */
+         K--;
+         canon_child(R[K], 0, cg, &grp);
+         K++;
+@@ -431,7 +455,7 @@
+     if (!countmode && K == F - 1) {
+         prep_rows();
+         int dhi = (K == 0) ? N : Dg[K - 1], dlo = T - E;
+-        if (dlo < 0) dlo = 0;
++        if (dlo < min_rdeg) dlo = min_rdeg;
+         g_dlo = dlo; g_dhi = dhi; g_e = E;
+         g_emit = final_last;
+         rowdfs();
+@@ -439,7 +463,6 @@
+     }
+     gen_children();
+     int L = K + 1, cnt = clen[L];
+-    /* copia local: os buffers do nivel L sao reutilizados pelos irmaos */
+     u32 *rows = malloc(sizeof(u32) * (cnt ? cnt : 1));
+     for (int i = 0; i < cnt; i++) rows[i] = cbuf[L][i].r;
+     for (int i = 0; i < cnt; i++) {
+@@ -450,7 +473,6 @@
+     free(rows);
+ }
+ 
+-/* estimativa de Knuth do tamanho da arvore */
+ static double est[MAXR + 1], est2[MAXR + 1];
+ static void knuth(int samples, unsigned seed)
+ {
+@@ -479,7 +501,10 @@
+ 
+ int main(int argc, char **argv)
+ {
+-    if (argc < 5) { fprintf(stderr, "uso: orderly N F T Z1,..,ZF [-c] [-s S W I] [-e K seed] [-o f] [-L lev] [-x]\n"); return 2; }
++    if (argc < 5) {
++        fprintf(stderr, "uso: orderly_14x19 N F T Z1,..,ZF [-R min_r] [-C min_c] [-P min_2c] [-c] [-s S W I] [-e K seed] [-o f] [-L lev] [-x]\n");
++        return 2;
++    }
+     N = atoi(argv[1]); F = atoi(argv[2]); T = atoi(argv[3]);
+     char *zs = argv[4];
+     Z[0] = 0;
+@@ -491,7 +516,11 @@
+     for (int a = 5; a < argc; a++) {
+         if (!strcmp(argv[a], "-c")) countmode = 1;
+         else if (!strcmp(argv[a], "-x")) stopfirst = 1;
++        else if (!strcmp(argv[a], "-R")) min_rdeg = atoi(argv[++a]);
++        else if (!strcmp(argv[a], "-C")) min_cdeg = atoi(argv[++a]);
++        else if (!strcmp(argv[a], "-P")) min_2col = atoi(argv[++a]);
+         else if (!strcmp(argv[a], "-s")) { splitS = atoi(argv[++a]); splitW = atoi(argv[++a]); splitI = atoi(argv[++a]); }
++        else if (!strcmp(argv[a], "-s2")) { splitS2 = atoi(argv[++a]); splitW2 = atoi(argv[++a]); splitI2 = atoi(argv[++a]); }
+         else if (!strcmp(argv[a], "-e")) { ksamples = atoi(argv[++a]); kseed = atoi(argv[++a]); }
+         else if (!strcmp(argv[a], "-o")) outf = fopen(argv[++a], "w");
+         else if (!strcmp(argv[a], "-L")) stopL = atoi(argv[++a]);
+@@ -500,9 +529,10 @@
+     fact[0] = 1; for (int i = 1; i < 40; i++) fact[i] = fact[i - 1] * i;
+     if (N > MAXC || F > MAXR || F + N + 1 > WORDSIZE) { fprintf(stderr, "grande demais\n"); return 2; }
+     nauty_check(WORDSIZE, 1, F + N + 1, NAUTYVERSIONID);
+-    printf("N=%d F=%d T=%d Z=", N, F, T);
++    printf("N=%d F=%d T=%d min_r=%d min_c=%d min_2c=%d Z=", N, F, T, min_rdeg, min_cdeg, min_2col);
+     for (int j = 1; j <= F; j++) printf("%d%c", Z[j], j < F ? ',' : '\n');
+     if (splitS >= 0) printf("split level %d: worker %d of %d\n", splitS, splitI, splitW);
++    if (splitS2 >= 0) printf("split2 level %d: worker %d of %d\n", splitS2, splitI2, splitW2);
+     fflush(stdout);
+     clock_t t0 = clock();
+     if (ksamples) { knuth(ksamples, kseed); return 0; }
+@@ -512,10 +542,6 @@
+     for (int k = 0; k <= F; k++)
+         printf("level %2d: nodes %lld  cand %lld  nauty %lld\n", k, nodes[k], ncand[k], nnauty[k]);
+     printf("final (>= T=%d): %lld%s\n", T, nfinal, countmode ? " classes" : " raw (modo prova)");
+-    if (countmode) {
+-        printf("labeled count: %.0f\n", labeled);
+-        for (int e = 0; e < 1024; e++) if (ehist[e]) printf("  e=%d: %d classes\n", e, ehist[e]);
+-    }
+     printf("time %.1fs\n", secs);
+     return 0;
+ }

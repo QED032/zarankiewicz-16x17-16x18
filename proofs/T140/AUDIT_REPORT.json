@@ -1,0 +1,32 @@
+{
+  "theorem": "z(16, 18; 3, 3) <= 139",
+  "audit_passed": true,
+  "header": "N=18 F=16 T=140 min_r=8 min_c=7 min_2c=0 Z=18,36,38,44,54,61,69,78,85,94,101,108,116,124,132,140",
+  "partition": "119 level-3 chunks (2655 nodes mod 120) + chunk #15 via 64 level-5 sub-chunks (21307 nodes mod 64)",
+  "total_files_hashed": 183,
+  "total_final_matrices_ge_140": 0,
+  "total_cpu_seconds": 19815.7,
+  "total_cpu_hours": 5.504,
+  "nodes_by_level": {
+    "0": 1,
+    "1": 10,
+    "2": 180,
+    "3": 2655,
+    "4": 38031,
+    "5": 898747,
+    "6": 24414659,
+    "7": 250322074,
+    "8": 482298795,
+    "9": 59171144,
+    "10": 165638,
+    "11": 61,
+    "12": 7,
+    "13": 6,
+    "14": 6,
+    "15": 3,
+    "16": 0
+  },
+  "sum_all_nodes": 817312017,
+  "sum_all_nauty": 1290097615,
+  "errors": []
+}

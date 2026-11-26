@@ -1,0 +1,24 @@
+Historical orientation pilot
+Run arguments: 19 16 144 19,38,40,46,56,64,73,81,89,98,106,114,120,130,139,144 -R 5 -C 7 -e 2000 42
+Original output excerpt (step 567):
+16x19 T=144 (uses OUR z(16,18)=137)          |   9.45e+11 | L 8: 8.7e+11 |   6749.07 |     17.6 d
+
+Independent replay with the original local executable:
+N=19 F=16 T=144 min_r=5 min_c=7 min_2c=0 Z=19,38,40,46,56,64,73,81,89,98,106,114,120,130,139,144
+est level  0: 1  (rel.se 0.00)
+est level  1: 11  (rel.se 0.00)
+est level  2: 286.7  (rel.se 0.01)
+est level  3: 5402  (rel.se 0.03)
+est level  4: 1.591e+05  (rel.se 0.08)
+est level  5: 1.275e+07  (rel.se 0.24)
+est level  6: 1.487e+09  (rel.se 0.58)
+est level  7: 7.447e+10  (rel.se 0.68)
+est level  8: 8.689e+11  (rel.se 0.71)
+est level  9: 0  (rel.se 0.00)
+est level 10: 0  (rel.se 0.00)
+est level 11: 0  (rel.se 0.00)
+est level 12: 0  (rel.se 0.00)
+est level 13: 0  (rel.se 0.00)
+est level 14: 0  (rel.se 0.00)
+est level 15: 0  (rel.se 0.00)
+est level 16: 0  (rel.se 0.00)

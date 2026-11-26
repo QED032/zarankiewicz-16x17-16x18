@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "Please cite this proof package when using its enumeration data, formalization or derived bounds."
+title: "The Zarankiewicz numbers z(16,17;3,3)=132 and z(16,18;3,3)=137, and the bound z(16,19;3,3)<=143"
+type: software
+version: "1.0.0"
+doi: "10.5281/zenodo.24553293"
+repository-code: "https://github.com/QED032/zarankiewicz-16x17-16x18"
+date-released: "2026-11-26"
+authors:
+  - family-names: "Wei"
+    given-names: "Jiuzeng"
+    affiliation: "Yangtze University"
+abstract: "Degree-constrained canonical augmentation establishes two exact values and an upper bound for K3,3-free binary matrices. The package includes five exhaustive search archives, lower-bound witnesses, Lean 4.36.0 proofs and a Python verifier. Licensing details for the components are given in the README."
+keywords:
+  - Zarankiewicz problem
+  - extremal combinatorics
+  - canonical augmentation
+  - bipartite Ramsey numbers
+  - Lean 4
+  - computer-assisted proof

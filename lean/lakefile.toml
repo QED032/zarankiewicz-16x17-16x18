@@ -1,0 +1,6 @@
+name = "ZarankiewiczProof"
+version = "1.0.0"
+defaultTargets = ["Zarankiewicz"]
+
+[[lean_lib]]
+name = "Zarankiewicz"

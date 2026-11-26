@@ -1,0 +1,6 @@
+.lake/
+__pycache__/
+*.pyc
+*.exe
+src/orderly_amaro_orig.c
+src/orderly_z1618.c

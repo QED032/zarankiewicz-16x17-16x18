@@ -1,0 +1,341 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,booktabs}
+\usepackage[hidelinks]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\title{The Zarankiewicz numbers \(z(16,17;3,3)=132\) and
+ \(z(16,18;3,3)=137\), and the bound \(z(16,19;3,3)\le143\)\\[.4em]
+ \large Transposed canonical augmentation with degree constraints
+ and Lean verification}
+\author{Jiuzeng Wei\\{\small Yangtze University}}
+\date{}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We determine two consecutive entries of the \(K_{3,3}\)-free Zarankiewicz
+table and reduce the next entry to the interval \([142,143]\). Our
+upper bounds use degree-constrained canonical augmentation. For two
+of the three rectangles we transpose the incidence matrix before
+enumeration, so that row supports lie in a fixed set of size 16.
+The five exhaustive runs have a combined 33\,519\,523\,209 canonical
+nodes. A Lean~4 formalization checks the lower-bound witnesses, the
+hereditary and deletion arguments, the 924-case obstruction for
+\(z(12,18)\le108\), and the pruning inequalities; its exact-value
+theorems take the three C/\texttt{nauty} empty-search upper bounds as
+explicit hypotheses. Minimum-line deletion yields the four diagonal upper bounds
+140, 153, 167 and 184 at orders 17 through 20. The first supplies the
+missing inequality in Collins et al.'s edge-count proof of the known
+bipartite Ramsey equality \(b(2,2,3)=17\).
+\end{abstract}
+
+\section{Three adjacent entries}
+Write \(z(m,n)=z(m,n;3,3)\) for the maximum number of ones in an
+\(m\times n\) binary matrix without an all-one \(3\times3\) submatrix.
+Equivalently, this is the maximum size of a \(K_{3,3}\)-free subgraph
+of \(K_{m,n}\). Transposition gives \(z(m,n)=z(n,m)\).
+Collins, Riasanovsky, Wallace and Radziszowski~\cite{collins} give
+\(z(16,17)\le133\) and \(z(16,18)\le140\).
+The computational tables of Amaro~\cite{amaro} record constructions
+of weights 132, 137 and 142 in the three rectangles and give
+\(z(16,19)\le147\).
+
+\begin{theorem}\label{thm:main}
+\(z(16,17)=132,\quad z(16,18)=137,\quad 142\le z(16,19)\le143.\)
+\end{theorem}
+
+A row triple certifies a forbidden submatrix precisely when the
+intersection of its three supports has size at least three.
+The two witness files for the equalities pass this test both by rows
+and by columns. The lower bound 142 is also witnessed in
+Fedorenko's archive~\cite{fedorenko}. We give the upper-bound argument below.
+
+\section{Reduction to prescribed weight and degrees}
+Deleting a one preserves both dimensions and the forbidden-submatrix
+condition. A counterexample of weight at least \(T\) therefore implies
+one of weight exactly \(T\). Let \(F\) be the number of rows to be
+generated, \(N\) the number of columns, and \(Z[k]\) a ceiling for the
+weight in the first \(k\) rows of an exact-weight completion.
+For \(k<F\) we may take any upper bound on \(z(k,N)\).
+For \(k=F\) we set \(Z[F]=T\) by the reduction itself. If
+\(z(F-1,N)\le U_r\) and \(z(F,N-1)\le U_c\), deleting any line of
+an exact-weight completion gives the floors
+\[
+ r_{\min}=\max(0,T-U_r),\qquad c_{\min}=\max(0,T-U_c).
+\]
+The ceilings for the five runs have just two common initial sequences:
+\begin{align*}
+N=16:\quad &(16,32,34,40,49,56,63,70,77,85,92,99,107,115,123,128),\\
+N=18:\quad &(18,36,38,44,54,61,69,78,85,94,101,108,116,124,132).
+\end{align*}
+At width 16, append \(133\) for the first rectangle, and
+\(132,137,144\) for the last. At width 18, append the target of each
+run. For the initial six entries at width 16 and the initial five at
+width 18, count triples of rows in the column supports:
+\(\sum_i\binom{d_i}{3}\le2\binom{k}{3}\). At a fixed sum of column
+degrees this left side is minimized by degrees differing by at most
+one, by discrete convexity. This gives the stated ceilings together
+with the rectangle bound. The remaining entries up to width and
+height 18 come from Table~4 of~\cite{collins}, except for the entry
+108 justified next and the two new bounds supplied to the final run.
+
+\begin{lemma}\label{lem:extension}
+\(z(12,18)\le108\)~\textup{\cite{hou,fedorenko}}.
+\end{lemma}
+\begin{proof}
+This upper bound and the following extension obstruction were previously
+established by Hou~\cite{hou} (and independently proved computationally
+in Fedorenko's archive~\cite{fedorenko}); we re-verify it here with a
+Lean~4 blocking certificate so the present archive is self-contained
+above~\cite{collins}. Table~4 of~\cite{collins} gives \(z(12,17)=103\) and uniqueness of its
+extremizer up to permutations within each part. At weight 109 every
+column of a \(12\times18\) matrix would have degree at least six.
+A minimum column has degree at most \(\lfloor109/18\rfloor=6\).
+Its deletion leaves the unique extremizer, represented by the
+103-one matrix in the archive. For each of the \(\binom{12}{6}=924\)
+possible supports of the missing column, test whether it contains a
+row triple already sharing two columns. Every support does.
+The procedure in Gate~2 and the Lean blocking certificate implement
+this finite step independently.
+\end{proof}
+
+The \(17\times16\) search uses \(U_r=128\) and \(U_c=126\), both
+from Collins et al. Its premises require only their Table~4 and the
+elementary bounds. The three \(16\times18\) searches take \(U_r=132\)
+and \(U_c=133\). For the \(19\times16\) search we use \(U_r=137\).
+To justify its column floor using only the earlier literature,
+sum the weights over the 19 ways to delete a column from a
+\(15\times19\) matrix of weight \(w\). This gives
+\(18w\le19z(15,18)\le19\cdot132\), whence \(z(15,19)\le139\).
+Transposition now gives \(c_{\min}=144-139=5\).
+
+\section{Canonical augmentation}
+We adapt Amaro's implementation~\cite{amaro} of the canonical
+construction path method~\cite{mckay}. A parent is obtained by
+deleting a minimum-degree row. Among tied rows the program maximizes
+the pair of sums of squared and cubed intersections with the other
+rows, in lexicographic order. A canonical labeling of the colored
+incidence graph chooses a single automorphism orbit among remaining
+ties~\cite{nauty}. Reversing these deletions adds rows in
+nonincreasing order of degree. The parent automorphisms identify
+equivalent augmentations. For large groups the implementation can
+deduplicate accepted siblings by canonical form. The final row is
+tested directly: to prove emptiness it suffices to detect any
+admissible completion.
+
+For a prefix of \(k\) rows, write \(e\) for its weight, \(d\) for the
+last row degree (initially \(N\)), \(r=F-k\), and \(s_i\) for its
+column degrees. A proposed row may take at most two positions in the
+common support of any pair of previous rows. The following necessary
+conditions further limit the search.
+\begin{itemize}
+\item The next degree \(x\), for \(r>0\), satisfies
+\[
+ \max(r_{\min},\lceil(T-e)/r\rceil)\le x\le
+ \min(d,Z[k+1]-e,T-e-(r-1)r_{\min}).
+\]
+The other \(r-1\) rows have degree between \(r_{\min}\) and \(x\).
+More generally, at depth \(j\ge k\), \(j>0\), the prefix weight is at
+most \(E_j=\min(Z[j],e+(j-k)d)\). Each subsequent degree is at most
+\(\min(d,\lfloor E_j/j\rfloor)\). If even this continuation misses
+\(T\), the prefix can be discarded.
+\item Each column can gain at most \(r\) ones, so \(s_i+r\ge c_{\min}\).
+The mandatory additions \(a=\sum_i(\ell_i-s_i)\), where
+\(\ell_i=\max(s_i,c_{\min})\), satisfy \(a\le rd\).
+\item After paying \(\sum_i\binom{\ell_i}{3}\) for the mandatory
+degrees, at least \(q=\max(0,T-e-a)\) more additions are needed.
+In column \(i\) their possible marginal costs are \(\binom{u}{2}\)
+for \(\ell_i\le u<s_i+r\). The sum of the \(q\) smallest available
+costs is a lower bound for every feasible completion. The initial
+cost plus this sum cannot exceed \(2\binom{F}{3}\). This follows by
+telescoping \(\binom{u+1}{3}-\binom{u}{3}=\binom{u}{2}\) and counting
+row triples in the completed columns.
+\end{itemize}
+Every test holds on every prefix of a canonical path to an
+exact-weight solution. Together with canonical parent selection this
+reduces the upper bound to an empty search.
+
+\paragraph{Choice of orientation.}
+Transposition changes the search tree. A row is a subset of \(N\) positions, and tie
+breaking, the order of the degree constraints and the available
+prefix bounds all depend on the direction. Thus the two search
+trees need not be isomorphic. We used \(N=16\) at targets 133 and
+144 and \(N=18\) at the three other targets.
+
+In the planning runs, each of 2\,000 sampled paths (seed 42) contributed
+the product of its branching factors to a Knuth estimate by depth.
+At target 133 the estimated tree size went from \(9.01\cdot10^{10}\)
+to \(3.84\cdot10^8\); at target 144 it went from \(9.45\cdot10^{11}\)
+to \(2.52\cdot10^8\). The ratios of the rounded estimates are about
+235 and 3\,750. These pilots used orientation-specific ceilings,
+including an exploratory 106 at depth 13 for width 16. The exhaustive
+runs use the justified ceiling 107. A second experiment (4\,096
+paths, seed 1) used the production width-16 headers and gave ratios
+of 24.54 and 43.31 against the alternative configurations documented
+in \path{benchmarks/}. Some depth estimates have relative standard
+error near one. These observations guided the choice of orientation;
+an exact ratio would require enumerating both trees under specified
+ceilings.
+
+\section{Exhaustive runs and partition checks}
+Number the surviving nodes at a fixed depth in deterministic
+traversal order, starting at zero. Worker \(i\) expands exactly the
+nodes whose index is \(i\bmod W\). A second split uses a local
+index within the selected first worker. Counting each shared prefix
+once gives Table~\ref{tab:runs}. Every terminal solution counter is
+zero. In particular the \(T=138\) run alone supplies the upper bound
+137 by exact-weight reduction; the two higher thresholds provide
+separate checks. Together with the witnesses this proves
+Theorem~\ref{thm:main}.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{@{}rrrcrrrr@{}}
+\toprule
+\(F\)&\(N\)&\(T\)&\((r_{\min},c_{\min})\)&Logs&Nodes&Reported \texttt{nauty}&Hours\\
+\midrule
+17&16&133&\((5,7)\)&320&7\,664\,592\,261&10\,999\,924\,899&45.253\\
+16&18&140&\((8,7)\)&183&817\,312\,017&1\,290\,097\,615&5.504\\
+16&18&139&\((7,6)\)&240&819\,332\,118&1\,292\,020\,835&6.108\\
+16&18&138&\((6,5)\)&480&1\,215\,654\,909&1\,690\,227\,286&8.704\\
+19&16&144&\((7,5)\)&383&23\,002\,631\,904&29\,630\,859\,649&117.319\\
+\midrule
+\multicolumn{4}{l}{Total (as reported)}&1\,606&33\,519\,523\,209&44\,903\,130\,284&182.888\\
+\bottomrule
+\end{tabular}
+\caption{Five archived runs. Hours are the per-worker \texttt{clock()}
+timings, summed separately for each report. The individual log
+timings sum to 658\,399.3 seconds, or 182.89 hours.}\label{tab:runs}
+\end{table}
+
+The uniform runs at \(T=133,139,138\) split at depth 4.
+For \(T=140\), 119 of 120 depth-3 residues run directly, and residue
+15 splits into 64 depth-5 residues. For \(T=144\), 319 of 320
+depth-4 residues run directly, and residue 106 splits into 64
+depth-6 residues. In a separate check, the unsplit log for residue
+68 agreed with a 64-way depth-6 replay at \emph{each} depth from
+0 through 19 for nodes, candidates and prefix-adjusted \texttt{nauty}
+calls. Its extra logs are archived separately from Table~\ref{tab:runs}.
+
+A split-level call counter includes both incoming calls shared by all
+workers and parent-group computations local to a worker. The three
+width-18 reports retain the split-level counter of the first worker.
+Restoring the omitted local calls gives 44\,903\,164\,245 calls over
+all five logical trees. This accounting difference affects only the
+performance statistic.
+
+\section{Deletion bounds and a bipartite Ramsey consequence}
+If \(z(m,n-1)\le U\), summing over all column deletions gives
+\(z(m,n)\le\lfloor nU/(n-1)\rfloor\); the same holds for rows.
+We compare two closures under these inequalities, transposition and
+coordinatewise monotonicity. The baseline uses Table~4 of~\cite{collins}
+and the literature upper-bound column of Amaro's archived
+table~\cite{amaro}. The second closure adds the three upper bounds of
+Theorem~\ref{thm:main}. Table~\ref{tab:bounds} gives every strict
+improvement in the indicated square, counting a transposed pair once.
+The subwindow \(16\le m\le20,\ m\le n\le23\) contains 28 such cells.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{@{}r r r r r r r r r@{}}
+\toprule
+\(m\backslash n\)&17&18&19&20&21&22&23&24\\
+\midrule
+16&132&137&143&150&157&164&--&--\\
+17&\textbf{140}&145&151&158&165&172&179&186\\
+18&&\textbf{153}&159&167&174&182&189&196\\
+19&&&\textbf{167}&175&183&191&199&206\\
+20&&&&\textbf{184}&192&201&209&216\\
+21&&&&&201&210&219&226\\
+22&&&&&&220&229&236\\
+23&&&&&&&239&246\\
+24&&&&&&&&256\\
+\bottomrule
+\end{tabular}
+\caption{All 42 improved upper bounds for \(8\le m\le n\le24\).
+Rows and columns without improvements are suppressed. Dashes denote
+unimproved cells in the displayed upper triangle.}\label{tab:bounds}
+\end{table}
+
+The four highlighted diagonal entries bound OEIS A350304 directly.
+OEIS A001198 gives the \emph{forcing threshold} \(z(n,n)+1\);
+the corresponding bounds there are 141, 154, 168 and 185~\cite{oeis}.
+For the three-color bipartite Ramsey number \(b(2,2,3)\), Collins
+et al.\ display an avoiding coloring on \(K_{16,16}\) and note
+explicitly after their Conjecture~8 that \(z(17,17)\le140\) would
+complete their edge count. In an avoiding coloring of \(K_{17,17}\)
+the first two colors have at most 74 edges each (their Table~3),
+and the third has at most 140. Thus \(2\cdot74+140=288<289\),
+giving \(b(2,2,3)=17\). Rowshan and Gholami previously proved this
+equality~\cite{rowshan}; see also the journal version with
+Shateyi~\cite{ramseyjournal}.
+
+\section{Formal verification and independent replay}
+The project in \path{lean/} uses Lean 4.36.0. It contains 125 named
+theorem declarations, including 34 private lemmas. The kernel checks
+the concrete witnesses, the reduction to exact weight, deletion and
+transposition, prefix and degree restrictions, and the convex and
+greedy budget inequalities. For Lemma~\ref{lem:extension} it checks
+the blocking certificate and the deduction from the two explicit
+hypotheses of optimality and uniqueness. The two exact-value theorems
+take the corresponding exhaustive upper bounds as arguments. The
+column-floor theorem at target 144 takes \(z(15,18)\le132\) as its
+only external numerical hypothesis.
+
+All 91 public theorems are queried by \path{CheckAxioms.lean}.
+Their axiom dependencies lie in
+\(\{\texttt{propext},\texttt{Quot.sound},\texttt{Classical.choice}\}\).
+The project has no unproved placeholders, native decision proofs or
+custom axioms. The C implementation, canonical labeling, correspondence
+between this code and the mathematical pruning lemmas, execution of
+the workers, and published classification inputs remain outside the
+kernel. Hashes authenticate the logs against the supplied manifests;
+independent exhaustive replay from source tests the computation itself.
+
+The versioned companion archive—containing \texttt{verify\_all.py},
+the Lean~4 project, the unified diff and checksum-verified
+reconstruction script against Amaro's upstream commit, both witnesses,
+and all 1\,606 audited chunk logs—is archived at
+\url{https://doi.org/10.5281/zenodo.24553293}. From the archive root,
+\texttt{python verify\_all.py} checks both witnesses, the extension
+obstruction, the five proof archives and the key deletion bounds.
+Adding \texttt{--with-lean} invokes the formal checker when installed.
+Build and replay instructions, the full header for each run, both
+dispatchers, and the literature baseline accompany the manuscript.
+
+\paragraph{Acknowledgments.} The enumeration builds on J.~Amaro's
+generator and the \texttt{nauty} library. Google Antigravity and
+OpenAI tools assisted with implementation, auditing and preparation
+of the manuscript.
+
+\begin{thebibliography}{10}
+\bibitem{collins} A.~F. Collins, A.~W.~N. Riasanovsky, J.~C. Wallace and
+S.~P. Radziszowski, Zarankiewicz numbers and bipartite Ramsey numbers,
+\emph{Journal of Algorithms and Computation} \textbf{47} (2016), 63--78.
+\url{https://doi.org/10.22059/jac.2016.7943}.
+\bibitem{amaro} J.~Amaro, Improved bounds and two exact values for the
+Zarankiewicz numbers \(z(m,n;3,3)\), code and tables (2026).
+\url{https://github.com/joaoamaro70/zarankiewicz}.
+\bibitem{fedorenko} O.~Fedorenko, \(z(13,19;3,3)=120\): a certified
+proof, research note and witness archive (2026).
+\url{https://doi.org/10.5281/zenodo.23637633}.
+\bibitem{hou} S.~Hou, Seven exact finite Zarankiewicz numbers from a
+single \(13\times18\) core (2026).
+\url{https://arxiv.org/abs/2608.08549}.
+\bibitem{mckay} B.~D. McKay, Isomorph-free exhaustive generation,
+\emph{J. Algorithms} \textbf{26} (1998), 306--324.
+\bibitem{nauty} B.~D. McKay and A.~Piperno, Practical graph isomorphism, II,
+\emph{J. Symbolic Comput.} \textbf{60} (2014), 94--112.
+\bibitem{oeis} OEIS Foundation Inc., The On-Line Encyclopedia of Integer
+Sequences, entries A001198 and A350304.
+\url{https://oeis.org/A001198}, \url{https://oeis.org/A350304}.
+\bibitem{rowshan} Y.~Rowshan and M.~Gholami, A proof of a conjecture
+on Ramsey numbers \(B(2,2,3)\) (2021).
+\url{https://arxiv.org/abs/2108.03572}.
+\bibitem{ramseyjournal} Y.~Rowshan, M.~Gholami and S.~Shateyi,
+A proof of a conjecture on bipartite Ramsey numbers \(B(2,2,3)\),
+\emph{Mathematics} \textbf{10} (2022), article 701.
+\url{https://doi.org/10.3390/math10050701}.
+\end{thebibliography}
+\end{document}
